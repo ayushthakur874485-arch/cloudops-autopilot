@@ -4,10 +4,12 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.services.aws import sts
 
+
 client = TestClient(app)
 
 
 def test_aws_identity_success(monkeypatch):
+
     class FakeSTS:
         def get_caller_identity(self):
             return {
@@ -17,8 +19,12 @@ def test_aws_identity_success(monkeypatch):
             }
 
     class FakeSession:
-        def client(self, service_name):
+        def __init__(self, profile_name=None):
+            assert profile_name == sts.settings.AWS_PROFILE
+
+        def client(self, service_name, region_name=None):
             assert service_name == "sts"
+            assert region_name == sts.STS_REGION
             return FakeSTS()
 
     monkeypatch.setattr(sts.boto3, "Session", FakeSession)
@@ -31,6 +37,7 @@ def test_aws_identity_success(monkeypatch):
 
 
 def test_aws_identity_failure(monkeypatch):
+
     class FakeSTS:
         def get_caller_identity(self):
             raise sts.ClientError(
@@ -44,7 +51,10 @@ def test_aws_identity_failure(monkeypatch):
             )
 
     class FakeSession:
-        def client(self, service_name):
+        def __init__(self, profile_name=None):
+            assert profile_name == sts.settings.AWS_PROFILE
+
+        def client(self, service_name, region_name=None):
             return FakeSTS()
 
     monkeypatch.setattr(sts.boto3, "Session", FakeSession)
